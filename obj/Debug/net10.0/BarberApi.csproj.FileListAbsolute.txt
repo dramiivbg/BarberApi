@@ -166,3 +166,4 @@
 /Users/macbook/BarberApi/bin/Debug/net10.0/runtimes/win-arm64/native/msalruntime_arm64.dll
 /Users/macbook/BarberApi/bin/Debug/net10.0/runtimes/win-x64/native/msalruntime.dll
 /Users/macbook/BarberApi/bin/Debug/net10.0/runtimes/win-x86/native/msalruntime_x86.dll
+/Users/macbook/BarberApi/obj/Debug/net10.0/BarberApi.sourcelink.json
