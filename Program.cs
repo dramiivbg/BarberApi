@@ -131,6 +131,8 @@ builder.Services.AddScoped<ICommentRepository, CommentRepository>();
 builder.Services.AddScoped<ICommentService, CommentService>();
 builder.Services.AddScoped<ICutRepository, CutRepository>();
 builder.Services.AddScoped<ICutService, CutService>();
+builder.Services.AddScoped<IGovernmentRepository, GovernmentRepository>();
+builder.Services.AddScoped<IGovernmentService, GovernmentService>();
 
 var app = builder.Build();
 
