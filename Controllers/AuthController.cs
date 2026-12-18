@@ -93,17 +93,4 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
             cancellationToken);
         return Ok(response);
     }
-
-    [Authorize(Roles = "SuperAdmin")]
-    [HttpPost("admin")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreateAdmin(
-        [FromBody] CreateAdminRequest request,
-        CancellationToken cancellationToken)
-    {
-        await authService.CreateAdminAsync(request, cancellationToken);
-        return NoContent();
-    }
 }

@@ -26,7 +26,4 @@ public interface IAuthService
         string? ipAddress,
         CancellationToken cancellationToken);
 
-    Task CreateAdminAsync(
-        CreateAdminRequest request,
-        CancellationToken cancellationToken);
 }

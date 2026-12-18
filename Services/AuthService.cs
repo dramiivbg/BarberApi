@@ -2,8 +2,6 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using System.Net;
-using System.Net.Mail;
 using BarberApi.Dtos.Auth;
 using BarberApi.Exceptions;
 using BarberApi.Models;
@@ -18,12 +16,9 @@ public sealed class AuthService(
     RoleManager<IdentityRole> roleManager,
     IAuthRepository authRepository,
     IConfiguration configuration,
-    ILogger<AuthService> logger) : IAuthService
+    IEmailService emailService) : IAuthService
 {
     private const string UserRole = "User";
-    private const string AdminRole = "Admin";
-    private const string SuperAdminRole = "SuperAdmin";
-
     public async Task<EmailConfirmationResponse> RegisterAsync(
         RegisterRequest request,
         CancellationToken cancellationToken)
@@ -130,6 +125,13 @@ public sealed class AuthService(
             throw new UnauthorizedException("Correo o contraseña inválidos.");
         }
 
+        if (user.LockoutEnabled
+            && user.LockoutEnd is not null
+            && user.LockoutEnd > DateTimeOffset.UtcNow)
+        {
+            throw new UnauthorizedException("La cuenta está desactivada.");
+        }
+
         if (!user.EmailConfirmed)
         {
             throw new UnauthorizedException(
@@ -157,6 +159,13 @@ public sealed class AuthService(
             throw new UnauthorizedException("El usuario del refresh token no existe.");
         }
 
+        if (user.LockoutEnabled
+            && user.LockoutEnd is not null
+            && user.LockoutEnd > DateTimeOffset.UtcNow)
+        {
+            throw new UnauthorizedException("La cuenta está desactivada.");
+        }
+
         if (!user.EmailConfirmed)
         {
             throw new UnauthorizedException(
@@ -176,42 +185,6 @@ public sealed class AuthService(
             accessExpiresAt,
             rawRefreshToken,
             refreshToken.ExpiresAt);
-    }
-
-    public async Task CreateAdminAsync(
-        CreateAdminRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!string.Equals(request.Password, request.ConfirmPassword, StringComparison.Ordinal))
-        {
-            throw new ConflictException("La contraseña y su confirmación no coinciden.");
-        }
-
-        var email = request.Email.Trim();
-        if (await userManager.FindByEmailAsync(email) is not null)
-        {
-            throw new ConflictException("Ya existe una cuenta con ese correo.");
-        }
-
-        var user = new User
-        {
-            UserName = email,
-            Email = email,
-            EmailConfirmed = true
-        };
-
-        var result = await userManager.CreateAsync(user, request.Password);
-        if (!result.Succeeded)
-        {
-            throw new ConflictException(string.Join(" ", result.Errors.Select(error => error.Description)));
-        }
-
-        await EnsureRoleAsync(AdminRole);
-        var roleResult = await userManager.AddToRoleAsync(user, AdminRole);
-        if (!roleResult.Succeeded)
-        {
-            throw new ConflictException(string.Join(" ", roleResult.Errors.Select(error => error.Description)));
-        }
     }
 
     private async Task<AuthResponse> CreateAuthResponseAsync(
@@ -291,19 +264,11 @@ public sealed class AuthService(
     {
         var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
         var publicBaseUrl = configuration["Smtp:PublicBaseUrl"]?.TrimEnd('/');
-        var host = configuration["Smtp:Host"];
-        var port = configuration.GetValue("Smtp:Port", 587);
-        var fromEmail = configuration["Smtp:FromEmail"];
-        var fromName = configuration["Smtp:FromName"] ?? "barberApp";
-        var username = configuration["Smtp:Username"];
-        var password = configuration["Smtp:Password"];
 
-        if (string.IsNullOrWhiteSpace(publicBaseUrl)
-            || string.IsNullOrWhiteSpace(host)
-            || string.IsNullOrWhiteSpace(fromEmail))
+        if (string.IsNullOrWhiteSpace(publicBaseUrl))
         {
             throw new InvalidOperationException(
-                "La configuración SMTP no está completa.");
+                "La URL pública de confirmación no está configurada.");
         }
 
         var confirmationUrl =
@@ -311,42 +276,14 @@ public sealed class AuthService(
             + $"?userId={Uri.EscapeDataString(user.Id)}"
             + $"&token={Uri.EscapeDataString(token)}";
 
-        using var message = new MailMessage
-        {
-            From = new MailAddress(fromEmail, fromName),
-            Subject = "Confirma tu correo en barberApp",
-            Body =
-                "<p>Hola,</p>"
-                + "<p>Confirma tu correo para activar tu cuenta en barberApp.</p>"
-                + $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(confirmationUrl)}\">Haz clic aquí</a></p>"
-                + "<p>Si tú no creaste esta cuenta, puedes ignorar este correo.</p>",
-            IsBodyHtml = true
-        };
-        message.To.Add(user.Email ?? string.Empty);
-
-        using var smtp = new SmtpClient(host, port)
-        {
-            EnableSsl = configuration.GetValue("Smtp:EnableSsl", true)
-        };
-
-        if (!string.IsNullOrWhiteSpace(username))
-        {
-            smtp.Credentials = new NetworkCredential(username, password);
-        }
-
-        try
-        {
-            await smtp.SendMailAsync(message, cancellationToken);
-        }
-        catch (SmtpException exception)
-        {
-            logger.LogWarning(
-                "SMTP rejected the confirmation email. Status: {StatusCode}; Host: {Host}",
-                exception.StatusCode,
-                host);
-            throw new ConflictException(
-                "No fue posible enviar el correo de confirmación.");
-        }
+        await emailService.SendAsync(
+            user.Email ?? string.Empty,
+            "Confirma tu correo en barberApp",
+            "<p>Hola,</p>"
+            + "<p>Confirma tu correo para activar tu cuenta en barberApp.</p>"
+            + $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(confirmationUrl)}\">Haz clic aquí</a></p>"
+            + "<p>Si tú no creaste esta cuenta, puedes ignorar este correo.</p>",
+            cancellationToken);
     }
 
     private async Task EnsureRoleAsync(string roleName)
