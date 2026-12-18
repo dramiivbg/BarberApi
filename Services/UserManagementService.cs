@@ -232,14 +232,37 @@ public sealed class UserManagementService(
             throw new ConflictException("Ya existe una cuenta con ese nombre de usuario.");
         }
 
+        var emailChanged = !string.Equals(
+            user.Email,
+            email,
+            StringComparison.OrdinalIgnoreCase);
+
         user.UserName = userName;
         user.Email = email;
         user.PhoneNumber = request.PhoneNumber.Trim();
+        if (emailChanged)
+        {
+            user.EmailConfirmed = false;
+        }
 
         var updateResult = await userManager.UpdateAsync(user);
         if (!updateResult.Succeeded)
         {
             throw new ConflictException(string.Join(" ", updateResult.Errors.Select(error => error.Description)));
+        }
+
+        if (emailChanged)
+        {
+            await repository.RevokeAllRefreshTokensAsync(user.Id, cancellationToken);
+
+            var securityStampResult = await userManager.UpdateSecurityStampAsync(user);
+            if (!securityStampResult.Succeeded)
+            {
+                throw new ConflictException(
+                    string.Join(" ", securityStampResult.Errors.Select(error => error.Description)));
+            }
+
+            await SendEmailConfirmationAsync(user, cancellationToken);
         }
 
         if (!string.IsNullOrWhiteSpace(request.Password))
@@ -390,6 +413,33 @@ public sealed class UserManagementService(
         }
 
         return normalized;
+    }
+
+    private async Task SendEmailConfirmationAsync(
+        User user,
+        CancellationToken cancellationToken)
+    {
+        var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
+        var publicBaseUrl = configuration["Smtp:PublicBaseUrl"]?.TrimEnd('/');
+        if (string.IsNullOrWhiteSpace(publicBaseUrl))
+        {
+            throw new InvalidOperationException(
+                "La URL pública de confirmación no está configurada.");
+        }
+
+        var confirmationUrl =
+            $"{publicBaseUrl}/api/auth/confirm-email"
+            + $"?userId={Uri.EscapeDataString(user.Id)}"
+            + $"&token={Uri.EscapeDataString(token)}";
+
+        await emailService.SendAsync(
+            user.Email ?? string.Empty,
+            "Confirma tu nuevo correo en barberApp",
+            "<p>Hola,</p>"
+            + "<p>Se actualizó el correo de tu cuenta. Confirma la nueva dirección para continuar.</p>"
+            + $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(confirmationUrl)}\">Confirmar correo</a></p>"
+            + "<p>Si tú no realizaste este cambio, revisa la seguridad de tu cuenta.</p>",
+            cancellationToken);
     }
 
     private async Task EnsureRoleAsync(string roleName)

@@ -14,4 +14,8 @@ public interface IUserManagementRepository
     Task<User?> GetByIdAsync(
         string userId,
         CancellationToken cancellationToken);
+
+    Task RevokeAllRefreshTokensAsync(
+        string userId,
+        CancellationToken cancellationToken);
 }

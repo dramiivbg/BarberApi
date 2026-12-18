@@ -47,4 +47,20 @@ public sealed class UserManagementRepository(AppDbContext dbContext)
         return await dbContext.Users
             .FirstOrDefaultAsync(user => user.Id == userId, cancellationToken);
     }
+
+    public async Task RevokeAllRefreshTokensAsync(
+        string userId,
+        CancellationToken cancellationToken)
+    {
+        var activeTokens = await dbContext.RefreshTokens
+            .Where(token => token.UserId == userId && token.RevokedAt == null)
+            .ToListAsync(cancellationToken);
+
+        foreach (var token in activeTokens)
+        {
+            token.RevokedAt = DateTime.UtcNow;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
 }
