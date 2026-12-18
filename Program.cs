@@ -129,6 +129,8 @@ builder.Services.AddScoped<IBranchRepository, BranchRepository>();
 builder.Services.AddScoped<IBranchService, BranchService>();
 builder.Services.AddScoped<ICommentRepository, CommentRepository>();
 builder.Services.AddScoped<ICommentService, CommentService>();
+builder.Services.AddScoped<ICutRepository, CutRepository>();
+builder.Services.AddScoped<ICutService, CutService>();
 
 var app = builder.Build();
 
