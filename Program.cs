@@ -133,6 +133,8 @@ builder.Services.AddScoped<ICutRepository, CutRepository>();
 builder.Services.AddScoped<ICutService, CutService>();
 builder.Services.AddScoped<IGovernmentRepository, GovernmentRepository>();
 builder.Services.AddScoped<IGovernmentService, GovernmentService>();
+builder.Services.AddScoped<IPlanRepository, PlanRepository>();
+builder.Services.AddScoped<IPlanService, PlanService>();
 
 var app = builder.Build();
 
@@ -157,5 +159,6 @@ app.UseRateLimiter();
 app.MapControllers();
 
 await IdentitySeeder.SeedAsync(app.Services, app.Configuration);
+await PlanSeeder.SeedAsync(app.Services);
 
 app.Run();
