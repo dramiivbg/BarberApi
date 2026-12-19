@@ -29,10 +29,26 @@ public sealed class UserManagementService(
         CancellationToken cancellationToken) =>
         ListByRoleAsync(UserRole, search, pageNumber, pageSize, cancellationToken);
 
-    public Task<UserResponse> GetUserByIdAsync(
+    public async Task<UserResponse> GetUserByIdAsync(
         string userId,
-        CancellationToken cancellationToken) =>
-        GetByRoleAsync(userId, UserRole, cancellationToken);
+        string? authenticatedUserId,
+        bool isAdmin,
+        bool isSuperAdmin,
+        CancellationToken cancellationToken)
+    {
+        if (!isAdmin
+            && !isSuperAdmin
+            && !string.Equals(
+                userId,
+                authenticatedUserId,
+                StringComparison.Ordinal))
+        {
+            throw new ForbiddenException(
+                "Solo puedes consultar tu propia información de usuario.");
+        }
+
+        return await GetByRoleAsync(userId, UserRole, cancellationToken);
+    }
 
     public Task<UserResponse> UpdateUserAsync(
         string userId,

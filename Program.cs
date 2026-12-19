@@ -135,6 +135,10 @@ builder.Services.AddScoped<IGovernmentRepository, GovernmentRepository>();
 builder.Services.AddScoped<IGovernmentService, GovernmentService>();
 builder.Services.AddScoped<IPlanRepository, PlanRepository>();
 builder.Services.AddScoped<IPlanService, PlanService>();
+builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
+builder.Services.AddScoped<IReservationService, ReservationService>();
+builder.Services.AddScoped<IBarberRepository, BarberRepository>();
+builder.Services.AddScoped<IBarberService, BarberService>();
 
 var app = builder.Build();
 

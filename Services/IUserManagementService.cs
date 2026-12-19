@@ -16,6 +16,9 @@ public interface IUserManagementService
 
     Task<UserResponse> GetUserByIdAsync(
         string userId,
+        string? authenticatedUserId,
+        bool isAdmin,
+        bool isSuperAdmin,
         CancellationToken cancellationToken);
 
     Task<UserResponse> UpdateUserAsync(

@@ -1,0 +1,402 @@
+using BarberApi.Dtos.Reservations;
+using BarberApi.Exceptions;
+using BarberApi.Models;
+using BarberApi.Repositories;
+
+namespace BarberApi.Services;
+
+public sealed class ReservationService(IReservationRepository repository)
+    : IReservationService
+{
+    private const int MaxPageSize = 100;
+
+    public async Task<ReservationResponse> CreateAsync(
+        string userId,
+        CreateReservationRequest request,
+        CancellationToken cancellationToken)
+    {
+        await ValidateReferencesAsync(request.BranchId, request.CutId, request.BarberId, cancellationToken);
+        ValidateReservationDate(request.ReservationDate);
+        await ValidateNoConflictAsync(
+            request.BarberId,
+            request.ReservationDate,
+            null,
+            cancellationToken);
+
+        var reservation = new Reservation
+        {
+            BarberId = request.BarberId,
+            CutId = request.CutId,
+            BranchId = request.BranchId,
+            UserId = userId,
+            ReservationDate = request.ReservationDate,
+            IsConfirmed = false,
+            IsCompleted = false,
+            IsCancelled = false
+        };
+
+        await repository.AddAsync(reservation, cancellationToken);
+        var created = await repository.GetByIdAsync(reservation.Id, cancellationToken);
+        return Map(created!);
+    }
+
+    public async Task<PagedReservationResponse> ListAsync(
+        string userId,
+        bool isSuperAdmin,
+        bool isAdmin,
+        int? branchId,
+        string? filterUserId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        pageNumber = Math.Max(1, pageNumber);
+        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+
+        if (branchId.HasValue)
+        {
+            await ValidateBranchAccessAsync(
+                userId,
+                isSuperAdmin,
+                isAdmin,
+                branchId.Value,
+                cancellationToken);
+        }
+
+        string? reservationUserId;
+        string? assignedAdminId = null;
+
+        if (isSuperAdmin)
+        {
+            reservationUserId = filterUserId;
+        }
+        else if (isAdmin)
+        {
+            reservationUserId = filterUserId;
+            assignedAdminId = userId;
+        }
+        else
+        {
+            reservationUserId = userId;
+        }
+
+        var (items, totalCount) = await repository.GetPagedAsync(
+            branchId,
+            reservationUserId,
+            assignedAdminId,
+            pageNumber,
+            pageSize,
+            cancellationToken);
+
+        return new PagedReservationResponse(
+            items.Select(Map).ToArray(),
+            pageNumber,
+            pageSize,
+            totalCount);
+    }
+
+    public async Task<ReservationResponse> GetByIdAsync(
+        int id,
+        string userId,
+        bool isSuperAdmin,
+        bool isAdmin,
+        CancellationToken cancellationToken)
+    {
+        var reservation = await repository.GetByIdAsync(id, cancellationToken);
+        EnsureFound(reservation);
+
+        if (!isSuperAdmin && !isAdmin)
+        {
+            EnsureOwned(reservation!, userId);
+        }
+        else
+        {
+            await ValidateAdminBranchAccessAsync(
+                userId,
+                isSuperAdmin,
+                reservation!.BranchId,
+                cancellationToken);
+        }
+        return Map(reservation!);
+    }
+
+    public async Task<ReservationResponse> UpdateAsync(
+        int id,
+        string userId,
+        bool isSuperAdmin,
+        bool isAdmin,
+        UpdateReservationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var reservation = await repository.GetByIdAsync(id, cancellationToken);
+        EnsureFound(reservation);
+
+        if (!isSuperAdmin && !isAdmin)
+        {
+            EnsureOwned(reservation!, userId);
+        }
+        else
+        {
+            await ValidateAdminBranchAccessAsync(
+                userId,
+                isSuperAdmin,
+                reservation!.BranchId,
+                cancellationToken);
+            await ValidateAdminBranchAccessAsync(
+                userId,
+                isSuperAdmin,
+                request.BranchId,
+                cancellationToken);
+        }
+
+        if (reservation!.IsCancelled)
+        {
+            throw new ConflictException("No se puede actualizar una reserva cancelada.");
+        }
+        if (reservation.IsCompleted)
+        {
+            throw new ConflictException("No se puede actualizar una reserva completada.");
+        }
+
+        await ValidateReferencesAsync(request.BranchId, request.CutId, request.BarberId, cancellationToken);
+        ValidateReservationDate(request.ReservationDate);
+        await ValidateNoConflictAsync(
+            request.BarberId,
+            request.ReservationDate,
+            id,
+            cancellationToken);
+
+        reservation.BarberId = request.BarberId;
+        reservation.CutId = request.CutId;
+        reservation.BranchId = request.BranchId;
+        reservation.ReservationDate = request.ReservationDate;
+
+        await repository.UpdateAsync(reservation, cancellationToken);
+        var updated = await repository.GetByIdAsync(id, cancellationToken);
+        return Map(updated!);
+    }
+
+    public async Task CancelAsync(
+        int id,
+        string userId,
+        bool isSuperAdmin,
+        bool isAdmin,
+        CancellationToken cancellationToken)
+    {
+        var reservation = await repository.GetByIdAsync(id, cancellationToken);
+        EnsureFound(reservation);
+
+        if (!isSuperAdmin && !isAdmin)
+        {
+            EnsureOwned(reservation!, userId);
+        }
+        else
+        {
+            await ValidateAdminBranchAccessAsync(
+                userId,
+                isSuperAdmin,
+                reservation!.BranchId,
+                cancellationToken);
+        }
+
+        if (reservation!.IsCompleted)
+        {
+            throw new ConflictException("No se puede cancelar una reserva completada.");
+        }
+        if (reservation.IsCancelled)
+        {
+            return;
+        }
+
+        reservation.IsCancelled = true;
+        await repository.UpdateAsync(reservation, cancellationToken);
+    }
+
+    public async Task<ReservationResponse> ConfirmAsync(
+        int id,
+        string userId,
+        bool isSuperAdmin,
+        CancellationToken cancellationToken)
+    {
+        var reservation = await repository.GetByIdAsync(id, cancellationToken);
+        EnsureFound(reservation);
+        await ValidateAdminBranchAccessAsync(
+            userId,
+            isSuperAdmin,
+            reservation!.BranchId,
+            cancellationToken);
+
+        if (reservation!.IsCancelled)
+        {
+            throw new ConflictException("No se puede confirmar una reserva cancelada.");
+        }
+        if (reservation.IsCompleted)
+        {
+            throw new ConflictException("No se puede confirmar una reserva completada.");
+        }
+
+        reservation.IsConfirmed = true;
+        await repository.UpdateAsync(reservation, cancellationToken);
+        return Map(reservation);
+    }
+
+    public async Task<ReservationResponse> CompleteAsync(
+        int id,
+        string userId,
+        bool isSuperAdmin,
+        CancellationToken cancellationToken)
+    {
+        var reservation = await repository.GetByIdAsync(id, cancellationToken);
+        EnsureFound(reservation);
+        await ValidateAdminBranchAccessAsync(
+            userId,
+            isSuperAdmin,
+            reservation!.BranchId,
+            cancellationToken);
+
+        if (reservation!.IsCancelled)
+        {
+            throw new ConflictException("No se puede completar una reserva cancelada.");
+        }
+        if (!reservation.IsConfirmed)
+        {
+            throw new ConflictException("La reserva debe estar confirmada antes de completarse.");
+        }
+
+        reservation.IsCompleted = true;
+        await repository.UpdateAsync(reservation, cancellationToken);
+        return Map(reservation);
+    }
+
+    private async Task ValidateReferencesAsync(
+        int branchId,
+        int cutId,
+        int barberId,
+        CancellationToken cancellationToken)
+    {
+        if (!await repository.BranchExistsAndIsActiveAsync(branchId, cancellationToken))
+        {
+            throw new NotFoundException("Sucursal no encontrada o inactiva.");
+        }
+        if (!await repository.CutBelongsToBranchAsync(cutId, branchId, cancellationToken))
+        {
+            throw new NotFoundException("El corte no pertenece a la sucursal indicada.");
+        }
+        if (!await repository.BarberBelongsToBranchAsync(barberId, branchId, cancellationToken))
+        {
+            throw new NotFoundException("El barbero no pertenece a la sucursal indicada.");
+        }
+    }
+
+    private async Task ValidateNoConflictAsync(
+        int barberId,
+        DateTime reservationDate,
+        int? excludedReservationId,
+        CancellationToken cancellationToken)
+    {
+        if (await repository.HasConflictAsync(
+            barberId,
+            reservationDate,
+            excludedReservationId,
+            cancellationToken))
+        {
+            throw new ConflictException("El barbero ya tiene una reserva en esa fecha y hora.");
+        }
+    }
+
+    private static void ValidateReservationDate(DateTime reservationDate)
+    {
+        if (reservationDate <= DateTime.UtcNow)
+        {
+            throw new BadRequestException("La fecha de reserva debe ser futura.");
+        }
+    }
+
+    private static void EnsureFound(Reservation? reservation)
+    {
+        if (reservation is null)
+        {
+            throw new NotFoundException("Reserva no encontrada.");
+        }
+    }
+
+    private static void EnsureOwned(Reservation reservation, string userId)
+    {
+        if (!string.Equals(reservation.UserId, userId, StringComparison.Ordinal))
+        {
+            throw new ForbiddenException("No puedes acceder a una reserva de otro usuario.");
+        }
+    }
+
+    private static void EnsureBranch(Reservation reservation, int branchId)
+    {
+        if (reservation.BranchId != branchId)
+        {
+            throw new NotFoundException("Reserva no encontrada en esta sucursal.");
+        }
+    }
+
+    private async Task ValidateBranchAccessAsync(
+        string userId,
+        bool isSuperAdmin,
+        bool isAdmin,
+        int branchId,
+        CancellationToken cancellationToken)
+    {
+        if (!await repository.BranchExistsAndIsActiveAsync(branchId, cancellationToken))
+        {
+            throw new NotFoundException("Sucursal no encontrada o inactiva.");
+        }
+
+        if (isSuperAdmin)
+        {
+            return;
+        }
+        if (isAdmin)
+        {
+            await ValidateAdminBranchAccessAsync(
+                userId,
+                false,
+                branchId,
+                cancellationToken);
+        }
+    }
+
+    private async Task ValidateAdminBranchAccessAsync(
+        string userId,
+        bool isSuperAdmin,
+        int branchId,
+        CancellationToken cancellationToken)
+    {
+        if (isSuperAdmin)
+        {
+            return;
+        }
+
+        if (!await repository.UserIsAssignedToBranchAsync(
+            userId,
+            branchId,
+            cancellationToken))
+        {
+            throw new ForbiddenException(
+                "No tienes acceso administrativo a esta sucursal.");
+        }
+    }
+
+    private static ReservationResponse Map(Reservation reservation)
+    {
+        return new ReservationResponse(
+            reservation.Id,
+            reservation.BarberId,
+            reservation.CutId,
+            reservation.Cut.Name,
+            reservation.BranchId,
+            reservation.Branch.Address,
+            reservation.Branch.City,
+            reservation.UserId,
+            reservation.IsConfirmed,
+            reservation.IsCompleted,
+            reservation.IsCancelled,
+            reservation.ReservationDate);
+    }
+}

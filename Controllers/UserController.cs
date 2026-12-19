@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using BarberApi.Dtos.Users;
+using BarberApi.Exceptions;
 using BarberApi.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,10 +9,11 @@ namespace BarberApi.Controllers;
 
 [ApiController]
 [Route("api/user")]
-[Authorize(Roles = "Admin,SuperAdmin")]
+[Authorize]
 public sealed class UserController(IUserManagementService userService) : ControllerBase
 {
     [HttpPost]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<UserResponse>> Create(
@@ -22,6 +25,7 @@ public sealed class UserController(IUserManagementService userService) : Control
     }
 
     [HttpGet]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     [ProducesResponseType<PagedResponse<UserResponse>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResponse<UserResponse>>> List(
         [FromQuery] string? search,
@@ -40,15 +44,28 @@ public sealed class UserController(IUserManagementService userService) : Control
     [HttpGet("{id}")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<UserResponse>> GetById(
         string id,
         CancellationToken cancellationToken)
     {
-        var response = await userService.GetUserByIdAsync(id, cancellationToken);
+        var authenticatedUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(authenticatedUserId))
+        {
+            throw new UnauthorizedException("Usuario no autenticado.");
+        }
+
+        var response = await userService.GetUserByIdAsync(
+            id,
+            authenticatedUserId,
+            User.IsInRole("Admin"),
+            User.IsInRole("SuperAdmin"),
+            cancellationToken);
         return Ok(response);
     }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -62,6 +79,7 @@ public sealed class UserController(IUserManagementService userService) : Control
     }
 
     [HttpPatch("{id}/status")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
