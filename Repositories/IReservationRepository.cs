@@ -9,7 +9,7 @@ public interface IReservationRepository
         CancellationToken cancellationToken);
 
     Task<(IReadOnlyCollection<Reservation> Items, int TotalCount)> GetPagedAsync(
-        int? branchId,
+        int branchId,
         string? userId,
         string? assignedAdminId,
         int pageNumber,

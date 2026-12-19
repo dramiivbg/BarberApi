@@ -32,14 +32,13 @@ public sealed class BarberService(IBarberRepository repository)
     }
 
     public async Task<PagedBarberResponse> ListAsync(
-        int? branchId,
+        int branchId,
         string? search,
         int pageNumber,
         int pageSize,
         CancellationToken cancellationToken)
     {
-        if (branchId.HasValue
-            && !await repository.BranchExistsAsync(branchId.Value, cancellationToken))
+        if (!await repository.BranchExistsAsync(branchId, cancellationToken))
         {
             throw new NotFoundException("Sucursal no encontrada.");
         }

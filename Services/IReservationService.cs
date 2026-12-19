@@ -13,7 +13,7 @@ public interface IReservationService
         string userId,
         bool isSuperAdmin,
         bool isAdmin,
-        int? branchId,
+        int branchId,
         string? filterUserId,
         int pageNumber,
         int pageSize,

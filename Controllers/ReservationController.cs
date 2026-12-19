@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using BarberApi.Dtos.Reservations;
 using BarberApi.Exceptions;
@@ -32,7 +33,7 @@ public sealed class ReservationController(IReservationService reservationService
     [ProducesResponseType<PagedReservationResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<PagedReservationResponse>> List(
-        [FromQuery] int? branchId,
+        [FromQuery][Range(1, int.MaxValue)] int branchId,
         [FromQuery] string? filterUserId,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 20,

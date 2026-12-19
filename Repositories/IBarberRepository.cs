@@ -27,7 +27,7 @@ public interface IBarberRepository
         CancellationToken cancellationToken);
 
     Task<(IReadOnlyCollection<Barber> Items, int TotalCount)> GetPagedAsync(
-        int? branchId,
+        int branchId,
         string? search,
         int pageNumber,
         int pageSize,

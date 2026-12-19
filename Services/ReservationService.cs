@@ -44,7 +44,7 @@ public sealed class ReservationService(IReservationRepository repository)
         string userId,
         bool isSuperAdmin,
         bool isAdmin,
-        int? branchId,
+        int branchId,
         string? filterUserId,
         int pageNumber,
         int pageSize,
@@ -53,15 +53,12 @@ public sealed class ReservationService(IReservationRepository repository)
         pageNumber = Math.Max(1, pageNumber);
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
-        if (branchId.HasValue)
-        {
-            await ValidateBranchAccessAsync(
-                userId,
-                isSuperAdmin,
-                isAdmin,
-                branchId.Value,
-                cancellationToken);
-        }
+        await ValidateBranchAccessAsync(
+            userId,
+            isSuperAdmin,
+            isAdmin,
+            branchId,
+            cancellationToken);
 
         string? reservationUserId;
         string? assignedAdminId = null;

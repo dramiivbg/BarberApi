@@ -60,7 +60,7 @@ public sealed class BarberRepository(AppDbContext dbContext)
     }
 
     public async Task<(IReadOnlyCollection<Barber> Items, int TotalCount)> GetPagedAsync(
-        int? branchId,
+        int branchId,
         string? search,
         int pageNumber,
         int pageSize,
@@ -72,10 +72,7 @@ public sealed class BarberRepository(AppDbContext dbContext)
             .Include(barber => barber.Branch)
             .AsQueryable();
 
-        if (branchId.HasValue)
-        {
-            query = query.Where(barber => barber.BranchId == branchId.Value);
-        }
+        query = query.Where(barber => barber.BranchId == branchId);
 
         if (!string.IsNullOrWhiteSpace(search))
         {

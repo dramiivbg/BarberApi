@@ -32,12 +32,17 @@ public sealed class BranchService(IBranchRepository repository)
     }
 
     public async Task<PagedBranchResponse> ListAsync(
-        int? barberShopId,
+        int barberShopId,
         string? search,
         int pageNumber,
         int pageSize,
         CancellationToken cancellationToken)
     {
+        if (!await repository.BarberShopExistsAsync(barberShopId, cancellationToken))
+        {
+            throw new NotFoundException("Barbería no encontrada.");
+        }
+
         pageNumber = Math.Max(1, pageNumber);
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 

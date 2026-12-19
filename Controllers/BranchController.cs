@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using BarberApi.Dtos.Branches;
 using BarberApi.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -26,7 +27,7 @@ public sealed class BranchController(IBranchService branchService)
     [HttpGet]
     [ProducesResponseType<PagedBranchResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedBranchResponse>> List(
-        [FromQuery] int? barberShopId,
+        [FromQuery][Range(1, int.MaxValue)] int barberShopId,
         [FromQuery] string? search,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 20,

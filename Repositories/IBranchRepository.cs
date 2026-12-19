@@ -13,7 +13,7 @@ public interface IBranchRepository
         CancellationToken cancellationToken);
 
     Task<(IReadOnlyCollection<Branches> Items, int TotalCount)> GetPagedAsync(
-        int? barberShopId,
+        int barberShopId,
         string? search,
         int pageNumber,
         int pageSize,

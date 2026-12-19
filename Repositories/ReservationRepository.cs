@@ -21,7 +21,7 @@ public sealed class ReservationRepository(AppDbContext dbContext)
     }
 
     public async Task<(IReadOnlyCollection<Reservation> Items, int TotalCount)> GetPagedAsync(
-        int? branchId,
+        int branchId,
         string? userId,
         string? assignedAdminId,
         int pageNumber,
@@ -36,10 +36,7 @@ public sealed class ReservationRepository(AppDbContext dbContext)
             .Include(reservation => reservation.User)
             .AsQueryable();
 
-        if (branchId.HasValue)
-        {
-            query = query.Where(reservation => reservation.BranchId == branchId.Value);
-        }
+        query = query.Where(reservation => reservation.BranchId == branchId);
 
         if (!string.IsNullOrWhiteSpace(userId))
         {

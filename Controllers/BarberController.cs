@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using BarberApi.Dtos.Barbers;
 using BarberApi.Exceptions;
@@ -31,7 +32,7 @@ public sealed class BarberController(IBarberService barberService)
     [ProducesResponseType<PagedBarberResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PagedBarberResponse>> List(
-        [FromQuery] int? branchId,
+        [FromQuery][Range(1, int.MaxValue)] int branchId,
         [FromQuery] string? search,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 20,

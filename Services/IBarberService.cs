@@ -9,7 +9,7 @@ public interface IBarberService
         CancellationToken cancellationToken);
 
     Task<PagedBarberResponse> ListAsync(
-        int? branchId,
+        int branchId,
         string? search,
         int pageNumber,
         int pageSize,
