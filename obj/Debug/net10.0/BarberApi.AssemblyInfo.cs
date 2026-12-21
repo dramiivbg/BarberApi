@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BarberApi")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9cf07d3a89fa83c51ff1ff79d25750006b7ea004")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+6121a99f9c2eaa47a64e4d26d967cb2bc9dca00c")]
 [assembly: System.Reflection.AssemblyProductAttribute("BarberApi")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BarberApi")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

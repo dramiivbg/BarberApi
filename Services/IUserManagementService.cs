@@ -14,6 +14,12 @@ public interface IUserManagementService
         int pageSize,
         CancellationToken cancellationToken);
 
+    Task<PagedResponse<UserResponse>> ListSuperAdminsAsync(
+        string? search,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken);
+
     Task<UserResponse> GetUserByIdAsync(
         string userId,
         string? authenticatedUserId,

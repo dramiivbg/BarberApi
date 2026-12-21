@@ -16,6 +16,7 @@ public sealed class UserManagementService(
     private const int MaxPageSize = 100;
     private const string UserRole = "User";
     private const string AdminRole = "Admin";
+    private const string SuperAdminRole = "SuperAdmin";
 
     public Task<UserResponse> CreateUserAsync(
         CreateUserRequest request,
@@ -28,6 +29,13 @@ public sealed class UserManagementService(
         int pageSize,
         CancellationToken cancellationToken) =>
         ListByRoleAsync(UserRole, search, pageNumber, pageSize, cancellationToken);
+
+    public Task<PagedResponse<UserResponse>> ListSuperAdminsAsync(
+        string? search,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken) =>
+        ListByRoleAsync(SuperAdminRole, search, pageNumber, pageSize, cancellationToken);
 
     public async Task<UserResponse> GetUserByIdAsync(
         string userId,
