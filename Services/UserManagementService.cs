@@ -21,7 +21,7 @@ public sealed class UserManagementService(
     public Task<UserResponse> CreateUserAsync(
         CreateUserRequest request,
         CancellationToken cancellationToken) =>
-        CreateAccountAsync(request, UserRole);
+        CreateAccountAsync(request, UserRole, cancellationToken);
 
     public Task<PagedResponse<UserResponse>> ListUsersAsync(
         string? search,
@@ -83,7 +83,7 @@ public sealed class UserManagementService(
     public Task<UserResponse> CreateAdminAsync(
         CreateAdminRequest request,
         CancellationToken cancellationToken) =>
-        CreateAdminAccountAsync(request);
+        CreateAdminAccountAsync(request, cancellationToken);
 
     public Task<PagedResponse<UserResponse>> ListAdminsAsync(
         string? search,
@@ -120,7 +120,8 @@ public sealed class UserManagementService(
         ResetPasswordAsync(request, AdminRole);
 
     private Task<UserResponse> CreateAdminAccountAsync(
-        CreateAdminRequest request)
+        CreateAdminRequest request,
+        CancellationToken cancellationToken)
     {
         var createRequest = new CreateUserRequest(
             request.UserName,
@@ -129,12 +130,13 @@ public sealed class UserManagementService(
             request.Password,
             request.ConfirmPassword);
 
-        return CreateAccountAsync(createRequest, AdminRole);
+        return CreateAccountAsync(createRequest, AdminRole, cancellationToken);
     }
 
     private async Task<UserResponse> CreateAccountAsync(
         CreateUserRequest request,
-        string roleName)
+        string roleName,
+        CancellationToken cancellationToken)
     {
         if (!string.Equals(request.Password, request.ConfirmPassword, StringComparison.Ordinal))
         {
@@ -158,7 +160,7 @@ public sealed class UserManagementService(
         {
             UserName = userName,
             Email = email,
-            EmailConfirmed = true,
+            EmailConfirmed = false,
             PhoneNumber = phoneNumber,
             PhoneNumberConfirmed = false,
             LockoutEnabled = true
@@ -177,6 +179,7 @@ public sealed class UserManagementService(
             throw new ConflictException(string.Join(" ", roleResult.Errors.Select(error => error.Description)));
         }
 
+        await SendEmailConfirmationAsync(user, cancellationToken);
         return await MapUserAsync(user);
     }
 
@@ -458,11 +461,11 @@ public sealed class UserManagementService(
 
         await emailService.SendAsync(
             user.Email ?? string.Empty,
-            "Confirma tu nuevo correo en barberApp",
+            "Confirma tu correo en barberApp",
             "<p>Hola,</p>"
-            + "<p>Se actualizó el correo de tu cuenta. Confirma la nueva dirección para continuar.</p>"
+            + "<p>Confirma tu correo para activar tu cuenta y continuar.</p>"
             + $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(confirmationUrl)}\">Confirmar correo</a></p>"
-            + "<p>Si tú no realizaste este cambio, revisa la seguridad de tu cuenta.</p>",
+            + "<p>Si tú no creaste esta cuenta, puedes ignorar este correo.</p>",
             cancellationToken);
     }
 
