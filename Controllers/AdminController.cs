@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using BarberApi.Dtos.Users;
+using BarberApi.Exceptions;
 using BarberApi.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,10 +9,11 @@ namespace BarberApi.Controllers;
 
 [ApiController]
 [Route("api/admin")]
-[Authorize(Roles = "SuperAdmin")]
+[Authorize]
 public sealed class AdminController(IUserManagementService userService) : ControllerBase
 {
     [HttpPost]
+    [Authorize(Roles = "SuperAdmin")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<UserResponse>> Create(
@@ -22,6 +25,7 @@ public sealed class AdminController(IUserManagementService userService) : Contro
     }
 
     [HttpGet]
+    [Authorize(Roles = "SuperAdmin")]
     [ProducesResponseType<PagedResponse<UserResponse>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResponse<UserResponse>>> List(
         [FromQuery] string? search,
@@ -38,6 +42,7 @@ public sealed class AdminController(IUserManagementService userService) : Contro
     }
 
     [HttpGet("{id}")]
+    [Authorize(Roles = "SuperAdmin")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserResponse>> GetById(
@@ -49,19 +54,34 @@ public sealed class AdminController(IUserManagementService userService) : Contro
     }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<UserResponse>> Update(
         string id,
         [FromBody] UpdateUserRequest request,
         CancellationToken cancellationToken)
     {
+        var authenticatedUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(authenticatedUserId))
+        {
+            throw new UnauthorizedException("Usuario no autenticado.");
+        }
+
+        if (!User.IsInRole("SuperAdmin")
+            && !string.Equals(id, authenticatedUserId, StringComparison.Ordinal))
+        {
+            throw new ForbiddenException("Solo puedes editar tu propio usuario.");
+        }
+
         var response = await userService.UpdateAdminAsync(id, request, cancellationToken);
         return Ok(response);
     }
 
     [HttpPatch("{id}/status")]
+    [Authorize(Roles = "SuperAdmin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]

@@ -20,6 +20,11 @@ public interface IUserManagementService
         int pageSize,
         CancellationToken cancellationToken);
 
+    Task<UserResponse> UpdateSuperAdminAsync(
+        string userId,
+        UpdateUserRequest request,
+        CancellationToken cancellationToken);
+
     Task<UserResponse> GetUserByIdAsync(
         string userId,
         string? authenticatedUserId,

@@ -65,15 +65,28 @@ public sealed class UserController(IUserManagementService userService) : Control
     }
 
     [HttpPut("{id}")]
-    [Authorize(Roles = "Admin,SuperAdmin")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<UserResponse>> Update(
         string id,
         [FromBody] UpdateUserRequest request,
         CancellationToken cancellationToken)
     {
+        var authenticatedUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(authenticatedUserId))
+        {
+            throw new UnauthorizedException("Usuario no autenticado.");
+        }
+
+        if (!User.IsInRole("Admin")
+            && !User.IsInRole("SuperAdmin")
+            && !string.Equals(id, authenticatedUserId, StringComparison.Ordinal))
+        {
+            throw new ForbiddenException("Solo puedes editar tu propio usuario.");
+        }
+
         var response = await userService.UpdateUserAsync(id, request, cancellationToken);
         return Ok(response);
     }

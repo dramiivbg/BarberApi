@@ -37,6 +37,12 @@ public sealed class UserManagementService(
         CancellationToken cancellationToken) =>
         ListByRoleAsync(SuperAdminRole, search, pageNumber, pageSize, cancellationToken);
 
+    public Task<UserResponse> UpdateSuperAdminAsync(
+        string userId,
+        UpdateUserRequest request,
+        CancellationToken cancellationToken) =>
+        UpdateByRoleAsync(userId, request, SuperAdminRole, cancellationToken);
+
     public async Task<UserResponse> GetUserByIdAsync(
         string userId,
         string? authenticatedUserId,
