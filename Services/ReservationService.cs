@@ -51,56 +51,73 @@ public sealed class ReservationService(
         Reservation reservation,
         CancellationToken cancellationToken)
     {
-        var recipientEmail = reservation.User.Email;
-        if (string.IsNullOrWhiteSpace(recipientEmail))
-        {
-            return;
-        }
-
         var cutName = WebUtility.HtmlEncode(reservation.Cut.Name);
         var cutDescription = WebUtility.HtmlEncode(reservation.Cut.Description);
         var branchAddress = WebUtility.HtmlEncode(reservation.Branch.Address);
         var branchCity = WebUtility.HtmlEncode(reservation.Branch.City);
         var reservationDate = reservation.ReservationDate.ToString("dd/MM/yyyy HH:mm");
 
-        await emailService.SendAsync(
-            recipientEmail,
-            "Confirmación de tu reserva",
+        var htmlBody =
             "<p>Tu reserva fue creada y confirmada automáticamente.</p>"
             + $"<p><strong>Corte:</strong> {cutName}</p>"
             + $"<p><strong>Descripción:</strong> {cutDescription}</p>"
             + $"<p><strong>Precio:</strong> {reservation.Cut.Price:N2}</p>"
             + $"<p><strong>Sucursal:</strong> {branchAddress}, {branchCity}</p>"
-            + $"<p><strong>Fecha y hora:</strong> {reservationDate}</p>",
-            cancellationToken);
+            + $"<p><strong>Fecha y hora:</strong> {reservationDate}</p>";
+
+        foreach (var recipientEmail in GetRecipientEmails(reservation))
+        {
+            await emailService.SendAsync(
+                recipientEmail,
+                "Confirmación de tu reserva",
+                htmlBody,
+                cancellationToken);
+        }
     }
 
     private async Task SendReservationCancellationAsync(
         Reservation reservation,
         CancellationToken cancellationToken)
     {
-        var recipientEmail = reservation.User.Email;
-        if (string.IsNullOrWhiteSpace(recipientEmail))
-        {
-            return;
-        }
-
         var cutName = WebUtility.HtmlEncode(reservation.Cut.Name);
         var cutDescription = WebUtility.HtmlEncode(reservation.Cut.Description);
         var branchAddress = WebUtility.HtmlEncode(reservation.Branch.Address);
         var branchCity = WebUtility.HtmlEncode(reservation.Branch.City);
         var reservationDate = reservation.ReservationDate.ToString("dd/MM/yyyy HH:mm");
 
-        await emailService.SendAsync(
-            recipientEmail,
-            "Cancelación de tu reserva",
+        var htmlBody =
             "<p>Tu reserva fue cancelada correctamente.</p>"
             + $"<p><strong>Corte reservado:</strong> {cutName}</p>"
             + $"<p><strong>Descripción:</strong> {cutDescription}</p>"
             + $"<p><strong>Precio:</strong> {reservation.Cut.Price:N2}</p>"
             + $"<p><strong>Sucursal:</strong> {branchAddress}, {branchCity}</p>"
-            + $"<p><strong>Fecha y hora cancelada:</strong> {reservationDate}</p>",
-            cancellationToken);
+            + $"<p><strong>Fecha y hora cancelada:</strong> {reservationDate}</p>";
+
+        foreach (var recipientEmail in GetRecipientEmails(reservation))
+        {
+            await emailService.SendAsync(
+                recipientEmail,
+                "Cancelación de tu reserva",
+                htmlBody,
+                cancellationToken);
+        }
+    }
+
+    private static IReadOnlyCollection<string> GetRecipientEmails(Reservation reservation)
+    {
+        var recipients = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrWhiteSpace(reservation.User.Email))
+        {
+            recipients.Add(reservation.User.Email);
+        }
+
+        if (!string.IsNullOrWhiteSpace(reservation.Barber.User.Email))
+        {
+            recipients.Add(reservation.Barber.User.Email);
+        }
+
+        return recipients;
     }
 
     public async Task<PagedReservationResponse> ListAsync(

@@ -14,6 +14,7 @@ public sealed class ReservationRepository(AppDbContext dbContext)
         return await dbContext.Reservations
             .AsNoTracking()
             .Include(reservation => reservation.Barber)
+                .ThenInclude(barber => barber.User)
             .Include(reservation => reservation.Cut)
             .Include(reservation => reservation.Branch)
             .Include(reservation => reservation.User)
