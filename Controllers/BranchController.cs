@@ -8,14 +8,16 @@ namespace BarberApi.Controllers;
 
 [ApiController]
 [Route("api/branch")]
-[Authorize(Roles = "SuperAdmin")]
+[Authorize]
 public sealed class BranchController(IBranchService branchService)
     : ControllerBase
 {
     [HttpPost]
+    [Authorize(Roles = "SuperAdmin")]
     [ProducesResponseType<BranchResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<BranchResponse>> Create(
         [FromBody] CreateBranchRequest request,
         CancellationToken cancellationToken)
@@ -26,6 +28,7 @@ public sealed class BranchController(IBranchService branchService)
 
     [HttpGet]
     [ProducesResponseType<PagedBranchResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<PagedBranchResponse>> List(
         [FromQuery][Range(1, int.MaxValue)] int barberShopId,
         [FromQuery] string? search,
@@ -45,6 +48,7 @@ public sealed class BranchController(IBranchService branchService)
     [HttpGet("{id:int}")]
     [ProducesResponseType<BranchResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<BranchResponse>> GetById(
         int id,
         CancellationToken cancellationToken)
@@ -54,9 +58,11 @@ public sealed class BranchController(IBranchService branchService)
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "SuperAdmin")]
     [ProducesResponseType<BranchResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<BranchResponse>> Update(
         int id,
         [FromBody] UpdateBranchRequest request,
@@ -67,8 +73,10 @@ public sealed class BranchController(IBranchService branchService)
     }
 
     [HttpPatch("{id:int}/status")]
+    [Authorize(Roles = "SuperAdmin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> SetStatus(
         int id,
         [FromBody] SetBranchStatusRequest request,

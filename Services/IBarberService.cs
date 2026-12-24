@@ -17,9 +17,6 @@ public interface IBarberService
 
     Task<BarberResponse> GetByIdAsync(
         int id,
-        string? authenticatedUserId,
-        bool isAdmin,
-        bool isSuperAdmin,
         CancellationToken cancellationToken);
 
     Task<BarberResponse> UpdateAsync(

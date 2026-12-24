@@ -7,14 +7,16 @@ namespace BarberApi.Controllers;
 
 [ApiController]
 [Route("api/cut")]
-[Authorize(Roles = "Admin,SuperAdmin")]
+[Authorize]
 public sealed class CutController(ICutService cutService)
     : ControllerBase
 {
     [HttpPost]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     [ProducesResponseType<CutResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<CutResponse>> Create(
         [FromBody] CreateCutRequest request,
         CancellationToken cancellationToken)
@@ -26,6 +28,7 @@ public sealed class CutController(ICutService cutService)
     [HttpGet("branch/{branchId:int}")]
     [ProducesResponseType<PagedCutResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<PagedCutResponse>> List(
         int branchId,
         [FromQuery] string? search,
@@ -45,6 +48,7 @@ public sealed class CutController(ICutService cutService)
     [HttpGet("{id:int}")]
     [ProducesResponseType<CutResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<CutResponse>> GetById(
         int id,
         CancellationToken cancellationToken)
@@ -54,9 +58,11 @@ public sealed class CutController(ICutService cutService)
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     [ProducesResponseType<CutResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<CutResponse>> Update(
         int id,
         [FromBody] UpdateCutRequest request,
@@ -67,9 +73,11 @@ public sealed class CutController(ICutService cutService)
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Delete(
         int id,
         CancellationToken cancellationToken)

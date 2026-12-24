@@ -304,6 +304,8 @@ public sealed class UserManagementService(
             {
                 throw new ConflictException(string.Join(" ", passwordResult.Errors.Select(error => error.Description)));
             }
+
+            await repository.RevokeAllRefreshTokensAsync(user.Id, cancellationToken);
         }
 
         return await MapUserAsync(user);

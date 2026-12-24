@@ -8,15 +8,17 @@ namespace BarberApi.Controllers;
 
 [ApiController]
 [Route("api/workshour")]
-[Authorize(Roles = "Admin,SuperAdmin")]
+[Authorize]
 public sealed class WorksHourController(IWorksHourService worksHourService)
     : ControllerBase
 {
     [HttpPost]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     [ProducesResponseType<WorksHourResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<WorksHourResponse>> Create(
         [FromBody] CreateWorksHourRequest request,
         CancellationToken cancellationToken)
@@ -28,6 +30,7 @@ public sealed class WorksHourController(IWorksHourService worksHourService)
     [HttpGet]
     [ProducesResponseType<PagedWorksHourResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<PagedWorksHourResponse>> List(
         [FromQuery][Range(1, int.MaxValue)] int branchId,
         [FromQuery] int pageNumber = 1,
@@ -45,6 +48,7 @@ public sealed class WorksHourController(IWorksHourService worksHourService)
     [HttpGet("{id:int}")]
     [ProducesResponseType<WorksHourResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<WorksHourResponse>> GetById(
         int id,
         CancellationToken cancellationToken)
@@ -54,10 +58,12 @@ public sealed class WorksHourController(IWorksHourService worksHourService)
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     [ProducesResponseType<WorksHourResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<WorksHourResponse>> Update(
         int id,
         [FromBody] UpdateWorksHourRequest request,
@@ -68,8 +74,10 @@ public sealed class WorksHourController(IWorksHourService worksHourService)
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Delete(
         int id,
         CancellationToken cancellationToken)

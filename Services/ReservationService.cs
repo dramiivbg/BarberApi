@@ -16,7 +16,10 @@ public sealed class ReservationService(IReservationRepository repository)
         CancellationToken cancellationToken)
     {
         await ValidateReferencesAsync(request.BranchId, request.CutId, request.BarberId, cancellationToken);
-        ValidateReservationDate(request.ReservationDate);
+        await ValidateWorksHourAsync(
+            request.BranchId,
+            request.ReservationDate,
+            cancellationToken);
         await ValidateNoConflictAsync(
             request.BarberId,
             request.ReservationDate,
@@ -156,7 +159,10 @@ public sealed class ReservationService(IReservationRepository repository)
         }
 
         await ValidateReferencesAsync(request.BranchId, request.CutId, request.BarberId, cancellationToken);
-        ValidateReservationDate(request.ReservationDate);
+        await ValidateWorksHourAsync(
+            request.BranchId,
+            request.ReservationDate,
+            cancellationToken);
         await ValidateNoConflictAsync(
             request.BarberId,
             request.ReservationDate,
@@ -301,11 +307,49 @@ public sealed class ReservationService(IReservationRepository repository)
         }
     }
 
-    private static void ValidateReservationDate(DateTime reservationDate)
+    private async Task ValidateWorksHourAsync(
+        int branchId,
+        DateTime reservationDate,
+        CancellationToken cancellationToken)
     {
-        if (reservationDate <= DateTime.UtcNow)
+        var dayOfWeek = reservationDate.DayOfWeek switch
         {
-            throw new BadRequestException("La fecha de reserva debe ser futura.");
+            DayOfWeek.Monday => "lunes",
+            DayOfWeek.Tuesday => "martes",
+            DayOfWeek.Wednesday => "miércoles",
+            DayOfWeek.Thursday => "jueves",
+            DayOfWeek.Friday => "viernes",
+            DayOfWeek.Saturday => "sábado",
+            DayOfWeek.Sunday => "domingo",
+            _ => throw new BadRequestException("Día de reserva no válido.")
+        };
+
+        var worksHour = await repository.GetWorksHourAsync(
+            branchId,
+            dayOfWeek,
+            cancellationToken);
+
+        if (worksHour is null)
+        {
+            throw new ConflictException(
+                "La sucursal no atiende ese día.");
+        }
+
+        var reservationTime = reservationDate.TimeOfDay;
+        if (reservationTime < worksHour.StartTime
+            || reservationTime >= worksHour.EndTime)
+        {
+            throw new ConflictException(
+                "La hora seleccionada está fuera del horario de atención.");
+        }
+
+        if (worksHour.BreakStartTime.HasValue
+            && worksHour.BreakEndTime.HasValue
+            && reservationTime >= worksHour.BreakStartTime.Value
+            && reservationTime < worksHour.BreakEndTime.Value)
+        {
+            throw new ConflictException(
+                "La hora seleccionada corresponde al descanso de la sucursal.");
         }
     }
 

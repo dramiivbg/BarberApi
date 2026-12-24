@@ -1,7 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
 using BarberApi.Dtos.Barbers;
-using BarberApi.Exceptions;
 using BarberApi.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,9 +26,9 @@ public sealed class BarberController(IBarberService barberService)
     }
 
     [HttpGet]
-    [Authorize(Roles = "Admin,SuperAdmin")]
     [ProducesResponseType<PagedBarberResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<PagedBarberResponse>> List(
         [FromQuery][Range(1, int.MaxValue)] int branchId,
         [FromQuery] string? search,
@@ -50,23 +48,12 @@ public sealed class BarberController(IBarberService barberService)
     [HttpGet("{id:int}")]
     [ProducesResponseType<BarberResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<BarberResponse>> GetById(
         int id,
         CancellationToken cancellationToken)
     {
-        var authenticatedUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(authenticatedUserId))
-        {
-            throw new UnauthorizedException("Usuario no autenticado.");
-        }
-
-        var response = await barberService.GetByIdAsync(
-            id,
-            authenticatedUserId,
-            User.IsInRole("Admin"),
-            User.IsInRole("SuperAdmin"),
-            cancellationToken);
+        var response = await barberService.GetByIdAsync(id, cancellationToken);
         return Ok(response);
     }
 

@@ -21,8 +21,14 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddCors(options =>
 {
+    var allowedOrigins = new[]
+    {
+        "http://localhost:8080",
+        "http://localhost:4200"
+    };
+
     options.AddPolicy("LocalFrontend", policy =>
-        policy.WithOrigins("http://localhost:8080")
+        policy.WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod());
 });

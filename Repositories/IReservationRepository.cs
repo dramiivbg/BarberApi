@@ -35,6 +35,11 @@ public interface IReservationRepository
         int branchId,
         CancellationToken cancellationToken);
 
+    Task<WorksHour?> GetWorksHourAsync(
+        int branchId,
+        string dayOfWeek,
+        CancellationToken cancellationToken);
+
     Task<bool> HasConflictAsync(
         int barberId,
         DateTime reservationDate,

@@ -103,6 +103,20 @@ public sealed class ReservationRepository(AppDbContext dbContext)
             .AnyAsync(barber => barber.Id == barberId && barber.BranchId == branchId, cancellationToken);
     }
 
+    public async Task<WorksHour?> GetWorksHourAsync(
+        int branchId,
+        string dayOfWeek,
+        CancellationToken cancellationToken)
+    {
+        return await dbContext.WorksHours
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+            worksHour =>
+                worksHour.BranchId == branchId
+                && worksHour.DayOfWeek.ToLower() == dayOfWeek.ToLower(),
+            cancellationToken);
+    }
+
     public async Task<bool> HasConflictAsync(
         int barberId,
         DateTime reservationDate,

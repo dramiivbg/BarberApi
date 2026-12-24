@@ -62,26 +62,12 @@ public sealed class BarberService(IBarberRepository repository)
 
     public async Task<BarberResponse> GetByIdAsync(
         int id,
-        string? authenticatedUserId,
-        bool isAdmin,
-        bool isSuperAdmin,
         CancellationToken cancellationToken)
     {
         var barber = await repository.GetByIdAsync(id, cancellationToken);
         if (barber is null)
         {
             throw new NotFoundException("Barbero no encontrado.");
-        }
-
-        if (!isAdmin
-            && !isSuperAdmin
-            && !string.Equals(
-                barber.userId,
-                authenticatedUserId,
-                StringComparison.Ordinal))
-        {
-            throw new ForbiddenException(
-                "Solo puedes consultar tu asignación como barbero.");
         }
 
         return Map(barber);
