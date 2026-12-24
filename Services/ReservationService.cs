@@ -2,10 +2,13 @@ using BarberApi.Dtos.Reservations;
 using BarberApi.Exceptions;
 using BarberApi.Models;
 using BarberApi.Repositories;
+using System.Net;
 
 namespace BarberApi.Services;
 
-public sealed class ReservationService(IReservationRepository repository)
+public sealed class ReservationService(
+    IReservationRepository repository,
+    IEmailService emailService)
     : IReservationService
 {
     private const int MaxPageSize = 100;
@@ -33,14 +36,71 @@ public sealed class ReservationService(IReservationRepository repository)
             BranchId = request.BranchId,
             UserId = userId,
             ReservationDate = request.ReservationDate,
-            IsConfirmed = false,
+            IsConfirmed = true,
             IsCompleted = false,
             IsCancelled = false
         };
 
         await repository.AddAsync(reservation, cancellationToken);
         var created = await repository.GetByIdAsync(reservation.Id, cancellationToken);
+        await SendReservationConfirmationAsync(created!, cancellationToken);
         return Map(created!);
+    }
+
+    private async Task SendReservationConfirmationAsync(
+        Reservation reservation,
+        CancellationToken cancellationToken)
+    {
+        var recipientEmail = reservation.User.Email;
+        if (string.IsNullOrWhiteSpace(recipientEmail))
+        {
+            return;
+        }
+
+        var cutName = WebUtility.HtmlEncode(reservation.Cut.Name);
+        var cutDescription = WebUtility.HtmlEncode(reservation.Cut.Description);
+        var branchAddress = WebUtility.HtmlEncode(reservation.Branch.Address);
+        var branchCity = WebUtility.HtmlEncode(reservation.Branch.City);
+        var reservationDate = reservation.ReservationDate.ToString("dd/MM/yyyy HH:mm");
+
+        await emailService.SendAsync(
+            recipientEmail,
+            "Confirmación de tu reserva",
+            "<p>Tu reserva fue creada y confirmada automáticamente.</p>"
+            + $"<p><strong>Corte:</strong> {cutName}</p>"
+            + $"<p><strong>Descripción:</strong> {cutDescription}</p>"
+            + $"<p><strong>Precio:</strong> {reservation.Cut.Price:N2}</p>"
+            + $"<p><strong>Sucursal:</strong> {branchAddress}, {branchCity}</p>"
+            + $"<p><strong>Fecha y hora:</strong> {reservationDate}</p>",
+            cancellationToken);
+    }
+
+    private async Task SendReservationCancellationAsync(
+        Reservation reservation,
+        CancellationToken cancellationToken)
+    {
+        var recipientEmail = reservation.User.Email;
+        if (string.IsNullOrWhiteSpace(recipientEmail))
+        {
+            return;
+        }
+
+        var cutName = WebUtility.HtmlEncode(reservation.Cut.Name);
+        var cutDescription = WebUtility.HtmlEncode(reservation.Cut.Description);
+        var branchAddress = WebUtility.HtmlEncode(reservation.Branch.Address);
+        var branchCity = WebUtility.HtmlEncode(reservation.Branch.City);
+        var reservationDate = reservation.ReservationDate.ToString("dd/MM/yyyy HH:mm");
+
+        await emailService.SendAsync(
+            recipientEmail,
+            "Cancelación de tu reserva",
+            "<p>Tu reserva fue cancelada correctamente.</p>"
+            + $"<p><strong>Corte reservado:</strong> {cutName}</p>"
+            + $"<p><strong>Descripción:</strong> {cutDescription}</p>"
+            + $"<p><strong>Precio:</strong> {reservation.Cut.Price:N2}</p>"
+            + $"<p><strong>Sucursal:</strong> {branchAddress}, {branchCity}</p>"
+            + $"<p><strong>Fecha y hora cancelada:</strong> {reservationDate}</p>",
+            cancellationToken);
     }
 
     public async Task<PagedReservationResponse> ListAsync(
@@ -213,6 +273,7 @@ public sealed class ReservationService(IReservationRepository repository)
 
         reservation.IsCancelled = true;
         await repository.UpdateAsync(reservation, cancellationToken);
+        await SendReservationCancellationAsync(reservation, cancellationToken);
     }
 
     public async Task<ReservationResponse> ConfirmAsync(
