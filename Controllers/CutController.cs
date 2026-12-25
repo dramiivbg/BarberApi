@@ -85,4 +85,38 @@ public sealed class CutController(ICutService cutService)
         await cutService.DeleteAsync(id, cancellationToken);
         return NoContent();
     }
+
+    [HttpPost("{id:int}/image")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
+    [RequestSizeLimit(3_000_000)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> UploadImage(
+    int id,
+    IFormFile file,
+    [FromServices] CutImageService imageService,
+    CancellationToken cancellationToken)
+    {
+        if (file.Length is 0 or > 2_000_000)
+            return BadRequest("Máximo 2 MB");
+
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms, cancellationToken);
+        var bytes = ms.ToArray();
+
+        var ext = bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF ? "jpg"
+                : bytes.Length >= 8
+                  && bytes[0] == 0x89 && bytes[1] == 0x50
+                  && bytes[2] == 0x4E && bytes[3] == 0x47
+                  && bytes[4] == 0x0D && bytes[5] == 0x0A
+                  && bytes[6] == 0x1A && bytes[7] == 0x0A ? "png"
+                : bytes.Length >= 12 && bytes.AsSpan(8, 4).SequenceEqual("WEBP"u8) ? "webp"
+                : null;
+        if (ext is null) return BadRequest("Solo JPG, PNG o WebP");
+
+        var url = await imageService.SaveAsync(id, bytes, ext, cancellationToken);
+        return url is null ? NotFound() : Ok(new { imageUrl = url });
+    }
 }
