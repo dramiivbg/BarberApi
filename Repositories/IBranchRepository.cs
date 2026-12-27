@@ -26,4 +26,7 @@ public interface IBranchRepository
     Task UpdateAsync(
         Branches branch,
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<Branches>> GetActiveAsync(
+        CancellationToken cancellationToken);
 }

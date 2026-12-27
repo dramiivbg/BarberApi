@@ -4,3 +4,7 @@ GET {{BarberApi_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+### Sucursales cercanas
+GET {{BarberApi_HostAddress}}/api/branch/nearby?latitude=18.4861&longitude=-69.9312&radiusKm=10
+Accept: application/json

@@ -74,4 +74,16 @@ public sealed class BranchRepository(AppDbContext dbContext)
     {
         await dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyCollection<Branches>> GetActiveAsync(
+        CancellationToken cancellationToken)
+    {
+        return await dbContext.Branches
+            .AsNoTracking()
+            .Include(branch => branch.BarberShop)
+            .Where(branch => branch.IsActive)
+            .OrderBy(branch => branch.City)
+            .ThenBy(branch => branch.Address)
+            .ToListAsync(cancellationToken);
+    }
 }

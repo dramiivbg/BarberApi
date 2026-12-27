@@ -12,6 +12,22 @@ namespace BarberApi.Controllers;
 public sealed class BranchController(IBranchService branchService)
     : ControllerBase
 {
+    [HttpGet("nearby")]
+    [AllowAnonymous]
+    [ProducesResponseType<IReadOnlyCollection<NearbyBranchResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<IReadOnlyCollection<NearbyBranchResponse>>> GetNearby(
+        [FromQuery][Range(-90, 90)] double latitude,
+        [FromQuery][Range(-180, 180)] double longitude,
+        [FromQuery][Range(0.1, 500)] double radiusKm = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await branchService.GetNearbyAsync(
+            new NearbyBranchesRequest(latitude, longitude, radiusKm),
+            cancellationToken);
+        return Ok(response);
+    }
+
     [HttpPost]
     [Authorize(Roles = "SuperAdmin")]
     [ProducesResponseType<BranchResponse>(StatusCodes.Status201Created)]

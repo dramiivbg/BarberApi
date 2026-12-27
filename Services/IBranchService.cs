@@ -28,4 +28,8 @@ public interface IBranchService
         int id,
         bool isActive,
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<NearbyBranchResponse>> GetNearbyAsync(
+        NearbyBranchesRequest request,
+        CancellationToken cancellationToken);
 }
