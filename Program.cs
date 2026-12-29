@@ -33,12 +33,16 @@ builder.Services.AddCors(options =>
             .AllowAnyHeader()
             .AllowAnyMethod());
 });
+var contactEmail = builder.Configuration["Smtp:FromEmail"];
 
 builder.Services.AddHttpClient("nominatim", client =>
 {
     client.BaseAddress = new Uri("https://nominatim.openstreetmap.org/");
     client.Timeout = TimeSpan.FromSeconds(10);
-    client.DefaultRequestHeaders.UserAgent.ParseAdd("BarberApi/1.0");
+        var userAgent = string.IsNullOrWhiteSpace(contactEmail)
+        ? "BarberApi/1.0"
+        : $"BarberApi/1.0 ({contactEmail.Trim()})";
+    client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
     client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
 });
 builder.Services.AddScoped<IGeocodingService, NominatimGeocodingService>();

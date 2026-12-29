@@ -2,8 +2,10 @@ namespace BarberApi.Services;
 
 public interface IGeocodingService
 {
-    Task<(double Latitude, double Longitude)?> GetCoordinatesAsync(
+    Task<(double Latitude, double Longitude, bool IsApproximate)?> GetCoordinatesAsync(
         string address,
         string city,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string country = "Colombia" 
+        );
 }

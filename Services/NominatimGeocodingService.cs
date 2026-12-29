@@ -9,58 +9,63 @@ public sealed class NominatimGeocodingService(
     ILogger<NominatimGeocodingService> logger)
     : IGeocodingService
 {
-    public async Task<(double Latitude, double Longitude)?> GetCoordinatesAsync(
+    public async Task<(double Latitude, double Longitude, bool IsApproximate)?> GetCoordinatesAsync(
         string address,
-        string city,
-        CancellationToken cancellationToken)
+        string city,                      // "Cali, Valle del Cauca"
+        CancellationToken cancellationToken,
+        string country = "Colombia"
+        )
     {
-        var query = Uri.EscapeDataString($"{address}, {city}");
         var httpClient = httpClientFactory.CreateClient("nominatim");
 
-        NominatimResult[]? results;
+        var cityParts = city.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var cityName = cityParts.ElementAtOrDefault(0) ?? "";
+        var state = cityParts.ElementAtOrDefault(1);
+
+        // 1. Dirección completa; 2. solo la vía (lo que va antes del '#')
+        var fullStreet = address.Trim();
+        var mainStreet = fullStreet.Split('#')[0].Trim();
+        string[] streets = [.. new[] { fullStreet, mainStreet }
+        .Where(s => s.Length > 0)
+        .Distinct()];
+
         try
         {
-            results = await httpClient.GetFromJsonAsync<NominatimResult[]>(
-                $"search?format=jsonv2&limit=1&q={query}",
-                cancellationToken);
+            for (var i = 0; i < streets.Length; i++)
+            {
+                // Límite del servidor público: 1 petición por segundo
+                if (i > 0)
+                    await Task.Delay(1100, cancellationToken);
+
+                var url = $"search?format=jsonv2&limit=1&countrycodes=co" +
+                          $"&street={Uri.EscapeDataString(streets[i])}" +
+                          $"&city={Uri.EscapeDataString(cityName)}" +
+                          $"&country={Uri.EscapeDataString(country)}";
+
+                if (state is not null)
+                    url += $"&state={Uri.EscapeDataString(state)}";
+
+                var results = await httpClient.GetFromJsonAsync<NominatimResult[]>(url, cancellationToken);
+                var result = results?.FirstOrDefault();
+
+                if (result is not null
+                    && double.TryParse(result.Latitude, NumberStyles.Float, CultureInfo.InvariantCulture, out var latitude)
+                    && double.TryParse(result.Longitude, NumberStyles.Float, CultureInfo.InvariantCulture, out var longitude))
+                {
+                    return (latitude, longitude, streets[i] != fullStreet);
+                }
+            }
+
+            logger.LogWarning("Sin resultados para {Address}, {City}.", address, city);
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (
+            exception is HttpRequestException or JsonException
+            || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            logger.LogWarning(
-                exception,
-                "No se pudieron obtener coordenadas para la sucursal {Address}, {City}.",
-                address,
-                city);
-            return null;
-        }
-        catch (TaskCanceledException exception)
-        {
-            logger.LogWarning(
-                exception,
-                "La geocodificación excedió el tiempo para la sucursal {Address}, {City}.",
-                address,
-                city);
-            return null;
-        }
-        catch (JsonException exception)
-        {
-            logger.LogWarning(
-                exception,
-                "La respuesta de geocodificación no fue válida para la sucursal {Address}, {City}.",
-                address,
-                city);
-            return null;
+            logger.LogWarning(exception, "Falló la geocodificación de {Address}, {City}.", address, city);
         }
 
-        var result = results?.FirstOrDefault();
-        if (result is null
-            || !double.TryParse(result.Latitude, NumberStyles.Float, CultureInfo.InvariantCulture, out var latitude)
-            || !double.TryParse(result.Longitude, NumberStyles.Float, CultureInfo.InvariantCulture, out var longitude))
-        {
-            return null;
-        }
-
-        return (latitude, longitude);
+        return null;
     }
 
     private sealed record NominatimResult(
