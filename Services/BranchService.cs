@@ -149,6 +149,8 @@ public sealed class BranchService(
                     branch.City,
                     branch.PhoneNumber,
                     branch.IsMainBranch,
+                    coordinates.Value.Latitude,
+                    coordinates.Value.Longitude,
                     Math.Round(distanceKm, 2)));
             }
         }

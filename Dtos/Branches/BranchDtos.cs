@@ -78,4 +78,6 @@ public record NearbyBranchResponse(
     string City,
     string PhoneNumber,
     bool IsMainBranch,
+    double Latitude,
+    double Longitude,
     double DistanceKm);
